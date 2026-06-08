@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+* {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+user-select: none;
+}
+
+body {
+background-color: #121212;
+font-family: "Microsoft JhengHei", sans-serif;
+display: flex;
+justify-content: center;
+align-items: center;
+min-height: 100vh;
+overflow: hidden;
+}
+
+#game-container {
+width: 100vw;
+max-width: 1024px;
+aspect-ratio: 16 / 9;
+background-color: #000;
+position: relative;
+overflow: hidden;
+box-shadow: 0 25px 60px rgba(0,0,0,0.9);
+border: 1px solid #2a2a2a;
+}
+
+#stage-canvas {
+width: 100%;
+height: 100%;
+background-size: cover;
+background-position: center;
+position: relative;
+display: flex;
+justify-content: center;
+align-items: flex-end;
+transition: background 0.6s ease-in-out;
+}
+
+#character-sprite {
+height: 90%;
+max-width: 75%;
+object-fit: contain;
+transform: translateY(20px);
+transition: opacity 0.5s ease, transform 0.5s ease;
+z-index: 2;
+pointer-events: none;
+display: none;
+}
+
+#emoji-placeholder {
+font-size: 160px;
+z-index: 2;
+position: absolute;
+bottom: 35%; /* 微調位置，避開獨立選項框 */
+transition: all 0.5s;
+display: none;
+}
+
+/* 修正點：對話框回歸純粹的文字展示，高度與內距固定 */
+#dialogue-window {
+position: absolute;
+bottom: 0;
+left: 0;
+width: 100%;
+height: 30%;
+background: linear-gradient(to bottom, rgba(0,0,0,0.0) 0%, rgba(10,10,10,0.95) 20%, rgba(5,5,5,1) 100%);
+border-top: 1px solid rgba(255,255,255,0.08);
+padding: 35px 80px;
+display: flex;
+flex-direction: column;
+justify-content: flex-start;
+z-index: 10;
+cursor: pointer;
+transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+#name-tag {
+position: absolute;
+top: -20px;
+left: 70px;
+background-color: #f2f5f8;
+color: #2c3e50;
+padding: 6px 45px;
+font-size: 18px;
+font-weight: bold;
+transform: rotate(-1.5deg);
+border-radius: 2px;
+box-shadow: -4px 4px 12px rgba(0,0,0,0.4);
+border-left: 5px solid #7f8c8d;
+letter-spacing: 2px;
+}
+
+#text-lines {
+color: #ffffff;
+font-size: 19px;
+line-height: 1.6;
+letter-spacing: 1.5px;
+margin-top: 5px;
+text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+}
+
+#click-indicator {
+position: absolute;
+bottom: 20px;
+right: 80px;
+color: rgba(255,255,255,0.8);
+font-size: 15px;
+animation: pulse 1.2s infinite;
+display: none;
+}
+
+/* 修正核心：將選項框移出對話框，獨立懸浮於舞台正中央 */
+#choices-box {
+position: absolute;
+top: 20%;
+left: 15%;
+right: 15%;
+display: flex;
+flex-direction: column;
+gap: 12px;
+z-index: 40; /* 高於對話框與立繪 */
+display: none;
+}
+
+.opt-button {
+width: 100%;
+background: rgba(20, 20, 20, 0.92);
+color: #eab308; /* 使用高亮顯眼字色 */
+border: 1px solid rgba(234, 179, 8, 0.4);
+padding: 14px 25px;
+font-size: 16px;
+border-radius: 6px;
+cursor: pointer;
+text-align: left;
+box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+transition: all 0.2s;
+}
+
+.opt-button:hover {
+background: #eab308;
+color: #111111;
+font-weight: bold;
+border-color: #ffffff;
+transform: scale(1.02);
+}
+
+#title-cover {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+/* 🎨 這裡換成妳的封面圖片檔名 cover.jpg */
+background-image: url('cover.jpg');
+background-size: cover;
+background-position: center;
+background-repeat: no-repeat;
+display: flex;
+flex-direction: column;
+justify-content: center;
+align-items: center;
+z-index: 100;
+color: #fff;
+}
+
+#title-cover h1 {
+font-size: 38px;
+margin-bottom: 5px;
+letter-spacing: 6px;
+color: #f39c12;
+text-shadow: 0 0 15px rgba(243,156,18,0.4);
+}
+
+#title-cover p {
+font-size: 14px;
+color: #888;
+margin-bottom: 35px;
+letter-spacing: 2px;
+}
+
+.name-input-group {
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 15px;
+margin-bottom: 30px;
+}
+
+#player-name-input {
+background: rgba(255, 255, 255, 0.05);
+border: 1px solid rgba(255, 255, 255, 0.3);
+padding: 10px 20px;
+color: #fff;
+font-size: 18px;
+border-radius: 4px;
+text-align: center;
+outline: none;
+width: 250px;
+}
+
+.enter-btn {
+background: transparent;
+color: #fff;
+border: 1px solid rgba(255,255,255,0.6);
+padding: 12px 60px;
+font-size: 16px;
+cursor: pointer;
+letter-spacing: 3px;
+border-radius: 4px;
+}
+
+.enter-btn:hover { background: #fff; color: #000; }
+.system-controls { position: absolute; bottom: 15px; right: 140px; display: flex; gap: 25px; color: rgba(255,255,255,0.2); font-size: 12px; pointer-events: none; }
+
+#ending-panel {
+position: absolute;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+width: 80%;
+max-width: 650px;
+background: rgba(10, 10, 10, 0.9);
+border: 1px solid rgba(255, 255, 255, 0.15);
+border-radius: 8px;
+padding: 30px;
+color: #fff;
+text-align: center;
+box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+z-index: 50;
+display: none;
+animation: fadeIn 0.8s ease-out forwards;
+}
+
+#ending-title { font-size: 24px; font-weight: bold; color: #f39c12; margin-bottom: 15px; }
+#ending-text { font-size: 16px; line-height: 1.7; color: #e0e0e0; margin-bottom: 25px; text-align: left; }
+#ending-score { font-size: 14px; color: #888; margin-bottom: 20px; font-style: italic; }
+
+@keyframes pulse {
+0% { transform: translateY(0); opacity: 0.4; }
+50% { transform: translateY(4px); opacity: 1; }
+100% { transform: translateY(0); opacity: 0.4; }
+}
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translate(-50%, -45%); }
+to { opacity: 1; transform: translate(-50%, -50%); }
+}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+<!-- 封面 -->
+<div id="title-cover">
+<p>— 命運延伸線：15道抉擇之鎖 —</p>
+<div class="name-input-group">
+<label style="color:#ccc; font-size:16px; margin-bottom:5px;">請輸入妳的名字：</label>
+<input type="text" id="player-name-input" placeholder="例如：小滿" maxlength="6">
+</div>
+<button class="enter-btn" onclick="pressStart()">開始故事</button>
+</div>
+
+<!-- 舞台畫布 -->
+<div id="stage-canvas">
+<img id="character-sprite" src="" alt="阿澤立繪">
+<div id="emoji-placeholder"></div>
+</div>
+
+<!-- 獨立選項層：不再塞在對話框內 -->
+<div id="choices-box"></div>
+
+<!-- 大結局獨立浮空面板 -->
+<div id="ending-panel">
+<div id="ending-title"></div>
+<div id="ending-text"></div>
+<div id="ending-score"></div>
+<div id="ending-restart-box"></div>
+</div>
+
+<!-- 純粹的對話框層 -->
+<div id="dialogue-window" onclick="nextDialogue()">
+<div id="name-tag">旁白</div>
+<div id="text-lines">點擊畫面推進劇本...</div>
+<div id="click-indicator">▼</div>
+<div class="system-controls"><div>自動播放</div><div>▼ 隱藏對話</div></div>
+</div>
+</div>
+
+<script>
+const ASSETS = {
+bg: { street: "bg_apartment.jpg", car: "bg_street.jpg", living: "bg_kitchen.jpg", balcony: "bg_rain.jpg", bridge: "bg_wedding.jpg" },
+aze: { smile: "aze_smile.png", blush: "aze_blush.png", shock: "aze_shock.png", sad: "aze_sad.png" }
+};
+
+let playerName = "小不點";
+let lovePoints = 0;
+let currentKey = "start";
+let isTyping = false;
+let typeTimer = null;
+let textToDisplay = "";
+
+function getScriptData() {
+return {
+// ==================== 【場景一：樓下巧遇阿澤哥哥】 ====================
+start: {
+name: "旁白",
+text: "深夜十一點半，突如其來的暴風雨鋪天蓋地而來。妳剛加班結束，正抱著肩膀在公寓大門外躲雨。這時，身後突然傳來熟悉的引擎聲。阿澤哥哥的車在大門前停下，副駕駛座車窗搖了下來。",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.sad, emojiAze: "😰",
+next: "ch1_opt1"
+},
+ch1_opt1: {
+name: "阿澤",
+text: `「${playerName}？！妳怎麼淋成這樣？快過來，上車！我載妳去地下室，別在外面吹風了！」`,
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.sad, emojiAze: "😰",
+choices: [
+{ text: "【選項 1】「阿澤哥哥！遇到你太好了！」（高興地上前）", score: 10, next: "ch1_seq2" },
+{ text: "【選項 1】「沒關係啦哥哥，我自己上去就好。」（下意識婉拒）", score: 2, next: "ch1_seq2" },
+{ text: "【選項 1】「……嗯。」（默默點頭，眼神有些閃躲）", score: 5, next: "ch1_seq2" }
+]
+},
+ch1_seq2: {
+name: "旁白",
+text: "聽到妳的回應後，阿澤二話不說直接推開車門下車，快步冒雨走到妳身邊。看著妳雙手提著兩大袋沉重的開會資料，他黑色的皮鞋踩在水坑裡，一聲不吭地直接把手伸了過來。",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.smile, emojiAze: "👦🏻",
+next: "ch1_opt2"
+},
+ch1_opt2: {
+name: "阿澤",
+text: "「資料這麼重，還傻傻地自己提？不知道打電話叫我下來幫忙嗎？快把袋子給我。」",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+choices: [
+{ text: "【選項 2】「那就麻煩哥哥囉！」（大方地遞過去）", score: 12, next: "ch1_seq3" },
+{ text: "【選項 2】「我自己提就可以了。」（開玩笑地抱緊袋子）", score: 1, next: "ch1_seq3" },
+{ text: "【選項 2】「謝謝哥哥……」（順從地把袋子交給他）", score: 7, next: "ch1_seq3" }
+]
+},
+ch1_seq3: {
+name: "旁白",
+text: "兩人的手指在冰冷的雨夜中短暫相觸，他手心的體溫有些滾燙。阿澤接過重物後沒有馬上抽手，反而往前跨了一小步，高大的身軀替妳擋住斜吹的雨水，深邃的眼神凝視著妳。",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+next: "ch1_opt3"
+},
+ch1_opt3: {
+name: "阿澤",
+text: `「妳的臉色看起來好蒼白。${playerName}，妳是不是最近太累了，都沒有好好吃飯？」`,
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+choices: [
+{ text: "【選項 3】「因為一直在想哥哥，所以茶不思飯不想呀。」（大膽調情）", score: 15, next: "trans_to_ch2_A" },
+{ text: "【選項 3】「工作太多了啦，我也沒辦法。」（無奈抱怨）", score: 5, next: "trans_to_ch2_B" },
+{ text: "【選項 3】「沒事，我很好，不用擔心。」（故作堅強）", score: 1, next: "trans_to_ch2_C" }
+]
+},
+trans_to_ch2_A: {
+name: "旁白",
+text: "【抉擇後果】聽完妳這番大膽的告白，阿澤的手指猛地一顫，眼神暗了幾分。他耳根發紅，一言不發地護著妳迅速上車，生怕被妳看穿他狂跳的心跳。",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】跟隨心跳加速的阿澤進入車內……", score: 0, next: "ch2_start" }]
+},
+trans_to_ch2_B: {
+name: "旁白",
+text: "【抉擇後果】聽妳抱怨工作，阿澤嘆了口氣，心疼地揉了揉妳的頭髮，隨後拉開車門：『先上車，別跟身體過不去，老闆又不會心疼妳。』",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】感受著他的溫暖關懷，坐進副駕駛座……", score: 0, next: "ch2_start" }]
+},
+trans_to_ch2_C: {
+name: "旁白",
+text: "【抉擇後果】見妳刻意拉開距離，阿澤的眼神閃過一抹失落。他沒有多說什麼，只是默默替妳推開副駕駛座的車門，氣氛多了一絲沉悶。",
+bg: ASSETS.bg.street, bgColor: "#1e293b", emojiBg: "🏢", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】頂著有些尷假氣氛走入車內……", score: 0, next: "ch2_start" }]
+},
+
+// ==================== 【場景二：溫暖的汽車副駕駛座】 ====================
+ch2_start: {
+name: "旁白",
+text: "【新場景切換】進入了密閉的車內空間。副駕駛座裡充斥著阿澤身上好聞的木質調香氣。阿澤發動車子緩緩駛向地下室，同時從後座拿了一條乾淨的毛巾側過身來。",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚗", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+next: "ch2_opt4"
+},
+ch2_opt4: {
+name: "阿澤",
+text: "「頭髮全是水，過來，我幫妳稍微擦一下，不然等一下進電梯吹風絕對會頭痛。」",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚗", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+choices: [
+{ text: "【選項 4】（乖乖把頭湊過去）「謝謝哥哥，哥哥的手好溫暖。」", score: 10, next: "ch2_seq2" },
+{ text: "【選項 4】「不用啦，我自己拿毛巾擦就好了。」（搶過毛巾）", score: 2, next: "ch2_seq2" },
+{ text: "【選項 4】（身子往後縮）「男、男女授受不親，我自己來！」", score: -2, next: "ch2_seq2" }
+]
+},
+ch2_seq2: {
+name: "旁白",
+text: "車子在昏暗的地下停車場平穩停妥，熄火後的車內響起深夜爵士樂，狹窄的密閉空間裡多了一絲曖昧的微醺感。",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🎵", imgAze: ASSETS.aze.smile, emojiAze: "👦🏻",
+next: "ch2_opt5"
+},
+ch2_opt5: {
+name: "阿澤",
+text: "「這首歌好聽嗎？不知道為什麼，每次深夜開車聽到這旋律，腦海裡總會浮現妳小時候跟在我後面的樣子。」",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🎵", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+choices: [
+{ text: "【選項 5】「那現在呢？現在在你身邊的，可不是小孩子了喔。」", score: 12, next: "ch2_seq3" },
+{ text: "【選項 5】「哈哈，我都快忘了，小時候你超愛搶我零食。」", score: 5, next: "ch2_seq3" },
+{ text: "【選項 5】「唔……不要再提小時候的糗事了啦。」", score: 3, next: "ch2_seq3" }
+]
+},
+ch2_seq3: {
+name: "旁白",
+text: "車內的微弱光線勾勒出他英挺的輪廓。阿澤側過頭凝視著妳，眼神裡帶著一種成熟男人的侵略感。",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚗", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+next: "ch2_opt6"
+},
+ch2_opt6: {
+name: "阿澤",
+text: "「說實話，這個副駕駛座的位置……除了妳以外，我從來沒讓其他女孩子坐過。妳對這裡，還滿意嗎？」",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚗", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+choices: [
+{ text: "【選項 6】「非常滿意！那我以後可以霸佔這個位置嗎？」", score: 15, next: "trans_to_ch3_A" },
+{ text: "【選項 6】「看在冷氣夠涼的份上，勉強給個及格吧。」（調皮一笑）", score: 6, next: "trans_to_ch3_B" },
+{ text: "【選項 6】「哥哥對每個人都這麼貼心吧……」（酸溜溜）", score: 2, next: "trans_to_ch3_C" }
+]
+},
+trans_to_ch3_A: {
+name: "旁白",
+text: "【抉擇後果】妳那霸道的宣示讓阿澤目瞪口呆，隨即低頭沉沉地笑出了聲。上樓時，妳驚覺大門鑰匙落在公司，他挑了挑眉：『看來老天都在幫妳霸佔。進來吧，今晚收留妳。』",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】心跳漏了一拍，扭開阿澤家的家門……", score: 0, next: "trans_to_ch3_2" }]
+},
+trans_to_ch3_2: {
+name: "旁白",
+text: "妳進屋洗了個熱水澡。半小時後，妳套上他借妳的一件寬鬆大 T 恤，勉強蓋住大腿根部，臉色泛紅地揉著濕髮走向客廳。",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🛋️", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【點擊踏入客廳】迎向在客廳沙發上等待的阿澤……", score: 0, next: "ch3_start" }]
+},
+trans_to_ch3_B: {
+name: "旁白",
+text: "【抉擇後果】『只有及格？妳這小傢伙真難伺候。』阿澤屈指輕敲妳的額頭。更慘的是回家才發現大門鑰匙不見了，他搖頭失笑：『看來及格的冷氣今晚得繼續吹了，來我家睡吧。』",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】摸著額頭，跟著他走進隔壁寬敞的客廳……", score: 0, next: "ch3_start" }]
+},
+trans_to_ch3_C: {
+name: "旁白",
+text: "【抉擇後果】『我只對妳這樣。』阿澤神色認真地糾正。氣氛正有些凝重，妳翻遍包包卻發現忘帶大門鑰匙，阿澤嘆了口氣：『別在門口發呆了，進來吧，總不能讓妳睡樓梯間。』",
+bg: ASSETS.bg.car, bgColor: "#1c1917", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】尷尬又慶幸地走進阿澤的私人住宅……", score: 0, next: "ch3_start" }]
+},
+
+// ==================== 【場景三：阿澤哥哥的客廳】 ====================
+ch3_start: {
+name: "旁白",
+text: "【新場景切換】剛走進客廳，坐在沙發上的阿澤轉過頭來。看著妳白皙的雙腿與過大衣領下若隱若現的鎖骨，他整個人猛地愣住，慌亂地移開視線，耳根泛紅。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🛋️", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+next: "ch3_opt7"
+},
+ch3_opt7: {
+name: "阿澤",
+text: "「咳……妳、妳怎麼穿成這樣就出來了……這衣服對妳來說，也太鬆了吧。」",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🛋️", imgAze: ASSETS.aze.blush, emojiAze: "😳",
+choices: [
+{ text: "【選項 7】（故意走到他面前踱步）「奇怪，這不是哥哥你借我的衣服嗎？」", score: 12, next: "ch3_seq2" },
+{ text: "【選項 7】「抱歉，因為沒有別的衣服穿。我先去房間躲著。」", score: 2, next: "ch3_seq2" },
+{ text: "【選項 7】（扯了扯衣角遮大腿，滿臉通紅）「太、太大了啦……」", score: 7, next: "ch3_seq2" }
+]
+},
+ch3_seq2: {
+name: "旁白",
+text: "他起身上前把妳拉到沙發坐下，隨後從廚房端出一碗剛煮好的熱黑糖薑湯放在茶幾上，眼神滿是寵溺。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🥣", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+next: "ch3_opt8"
+},
+ch3_opt8: {
+name: "阿澤",
+text: "「快把黑糖薑湯喝了。要是明天敢給我感冒發燒，看我怎麼收拾妳。」",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🥣", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+choices: [
+{ text: "【選項 8】「哥哥如果來親自照顧我，那感冒也無所謂。」", score: 12, next: "ch3_seq3" },
+{ text: "【選項 8】「好啦，我會喝光的。謝謝囉。」", score: 5, next: "ch3_seq3" },
+{ text: "【選項 8】「好辣！哥哥你是不是老薑放太多了！」（吐舌頭）", score: 3, next: "ch3_seq3" }
+]
+},
+ch3_seq2: {
+name: "旁白",
+text: "電視螢幕裡正播放著深夜浪漫愛情片。兩人在沙發上的距離不知不覺縮短到不到十公分，電視裡的男女主角此時正深情擁吻，空氣瞬間安靜得落葉可聞。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "📺", imgAze: ASSETS.aze.smile, emojiAze: "👦🏻",
+next: "ch3_opt9"
+},
+ch3_opt9: {
+name: "阿澤",
+text: "（看著電視裡的接吻畫面，喉結動了動，低沉地開口）「現在的電影真是越來越直接了……妳平時，也都看這種類型的片子嗎？」",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "📺", imgAze: ASSETS.aze.smile, emojiAze: "😏",
+choices: [
+{ text: "【選項 9】「比起看電影，我現在更想看哥哥。」（故意靠過去）", score: 15, next: "trans_to_ch4_A" },
+{ text: "【選項 9】「我也很少看……感覺有點害羞。」（羞澀低下頭）", score: 7, next: "trans_to_ch4_B" },
+{ text: "【選項 9】「轉台啦！好老土的劇情喔！」（試圖打破尷尬）", score: 1, next: "trans_to_ch4_C" }
+]
+},
+trans_to_ch4_A: {
+name: "旁白",
+text: "【抉擇後果】阿澤被妳的直白驚得屏住呼吸，慌忙起身逃去廚房洗碗。深夜兩點，窗外暴雨停歇，但在沙發上失眠的妳內心也如暴雨般無法平靜，索性推開落地窗到陽台吹吹冷風。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】推開落地窗，走向清冷的私人陽台……", score: 0, next: "ch4_start" }]
+},
+trans_to_ch4_B: {
+name: "旁白",
+text: "【抉擇後果】見妳害羞，阿澤溫柔地笑了校，伸出手揉了揉妳發燙的臉頰。隨後他體貼地關掉電視讓妳休息。躺在沙發上的妳翻來覆去睡不著，最終起身到陽台透透氣。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】迎著深夜的夜風，漫步走到外面的陽台……", score: 0, next: "ch4_start" }]
+},
+trans_to_ch4_C: {
+name: "旁白",
+text: "【抉擇後果】曖昧的氛圍被妳一巴掌拍散，阿澤哭笑不得地把遙控器給妳。後半夜，躺在客廳沙發上的妳心事重重，看著窗外雨停，決定去陽台吹風清醒一下。",
+bg: ASSETS.bg.living, bgColor: "#292524", emojiBg: "🚪", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】帶著有些複雜的思緒，踏上深夜的陽台……", score: 0, next: "ch4_start" }]
+},
+
+// ==================== 【場景四：深夜的陽台深談】 ====================
+ch4_start: {
+name: "旁白",
+text: "【新場景切換】深夜的夜風有些刺骨，吹得穿著短袖 T 恤的妳忍不住抱起雙臂打了個寒顫。這時，背後傳來輕微的腳步聲，一件溫暖、帶著阿澤專屬香味的厚外套，輕柔地披在了妳的肩膀上。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌌", imgAze: ASSETS.aze.sad, emojiAze: "😔",
+next: "ch4_opt10"
+},
+ch4_opt10: {
+name: "阿澤",
+text: "「深更半夜不睡覺跑來陽台吹風，妳真的是嫌自己身體太好是不是？」",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌌", imgAze: ASSETS.aze.sad, emojiAze: "😔",
+choices: [
+{ text: "【選項 10】（把外套拉緊，靠在他的手臂上）「因為知道哥哥一定會來找我呀。」", score: 10, next: "ch4_seq2" },
+{ text: "【選項 10】「謝謝。」（把外套穿好，默默拉開一點距離）", score: 1, next: "ch4_seq2" },
+{ text: "【選項 10】「因為我正在想事情，睡不著嘛……」", score: 5, next: "ch4_seq2" }
+]
+},
+ch4_seq2: {
+name: "旁白",
+text: "阿澤雙手撐在陽台欄杆上，眺望著城市夜景。遠處的霓虹燈光映照在他英俊的臉龐上，眼神突然變得無比深沉與迷惘。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌃", imgAze: ASSETS.aze.sad, emojiAze: "🚶‍♂️",
+next: "ch4_opt11"
+},
+ch4_opt11: {
+name: "阿澤",
+text: `「${playerName}，妳有想過未來的日子嗎？如果有一天，我突然因為工作或其他原因必須離開這裡，大老遠搬走……妳會怎麼樣？」`,
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌃", imgAze: ASSETS.aze.sad, emojiAze: "😔",
+choices: [
+{ text: "【選項 11】（眼眶泛紅，抓住他的衣袖）「不准走！你要是敢搬走，我就恨你一輩子！」", score: 12, next: "ch4_seq3" },
+{ text: "【選項 11】「那很好啊，祝你前程似錦，有空再聯絡。」", score: -5, next: "ch4_seq3" },
+{ text: "【選項 11】「我……我應該會覺得非常寂寞吧。」", score: 7, next: "ch4_seq3" }
+]
+},
+ch4_seq3: {
+name: "旁白",
+text: "聽到妳的回應，阿澤的胸口劇烈起伏。他突然轉過身，雙手往欄杆上一撐，瞬間將妳整個人圈在他高大的胸膛與冰冷的欄杆之間，距離近到可以聽見彼此的呼吸聲。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "⛓️", imgAze: ASSETS.aze.blush, emojiAze: "🥺",
+next: "ch4_opt12"
+},
+ch4_opt12: {
+name: "阿澤",
+text: "「我發現……我最近真的快被妳逼瘋了。只要一天沒看見妳，我整個人做什麼都不對勁。這對我們而言，到底算什麼？」",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "⛓️", imgAze: ASSETS.aze.blush, emojiAze: "🥺",
+choices: [
+{ text: "【選項 12】（踮起腳尖，輕輕吻在阿澤臉頰上）「這代表，我們該換個身份了。」", score: 18, next: "trans_to_ch5_A" },
+{ text: "【選項 12】（直視他的眼睛）「我也一樣……早就不想只當妹妹了。」", score: 12, next: "trans_to_ch5_B" },
+{ text: "【選項 12】（低下頭逃避）「哥哥，你喝多了，快去睡覺吧。」", score: -5, next: "trans_to_ch5_C" }
+]
+},
+trans_to_ch5_A: {
+name: "旁白",
+text: "【抉擇後果】那晚偷得的臉頰一吻讓你們徹夜難眠。一個月後，外派命令還是下來了。今天是出發之日，他發簡訊約妳在相識十週年的天橋見面。趕到時，夕陽正如火般燃燒。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌇", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】奔向落日餘暉中的回憶天橋……", score: 0, next: "ch5_start" }]
+},
+trans_to_ch5_B: {
+name: "旁白",
+text: "【抉擇後果】妳的心意讓阿澤眼底燃起前所未有的光芒。然而命運弄人，兩週後他接到了強制的海外調職通知。今天是他離境的日子，他約妳在命運的天橋見最後一面。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌇", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】忍住眼淚，前往與他的告別約定……", score: 0, next: "ch5_start" }]
+},
+trans_to_ch5_C: {
+name: "旁白",
+text: "【抉擇後果】妳的退縮像一盆冷水，澆熄了所有的熱情。阿澤自嘲一笑，默默退開。此後他開始刻意疏遠妳，甚至迅速提交了外派申請。當妳收到他即將出國的簡訊時，他已經站在告別天橋等妳了。",
+bg: ASSETS.bg.balcony, bgColor: "#1e1b4b", emojiBg: "🌇", imgAze: "", emojiAze: "",
+choices: [{ text: "👉 【確認後果】心痛如絞，跌跌撞撞奔向命運的天橋……", score: 0, next: "ch5_start" }]
+},
+
+// ==================== 【場景五：夕陽西下的告別天橋】 ====================
+ch5_start: {
+name: "旁白",
+text: "【新場景切換】天橋上的晚風吹拂著衣角。阿澤哥哥孤身一人站在那裡，夕陽拉長了他的影子。他緩緩轉過頭看著走上天橋的妳。",
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "🌇", imgAze: ASSETS.aze.sad, emojiAze: "😔",
+next: "ch5_opt13"
+},
+ch5_opt13: {
+name: "阿澤",
+text: "「行李都已經寄走了，今天晚上九點的飛機。臨走前……我只想跟妳兩個人單獨道別。」",
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "🌇", imgAze: ASSETS.aze.sad, emojiAze: "😔",
+choices: [
+{ text: "【選項 13】（衝過去從背後死死抱住他）「求求你不要走！為我留下來！」", score: 15, next: "ch5_seq2" },
+{ text: "【選項 13】「一路上順風喔，到那邊記得發照片給我。」", score: 1, next: "ch5_seq2" },
+{ text: "【選項 13】（強忍眼淚，默默遞上親手寫的卡片）「再見了，哥哥。」", score: 5, next: "ch5_seq2" }
+]
+},
+ch5_seq2: {
+name: "旁白",
+text: "夕陽的餘暉給他的輪廓鍍上了一層金邊。阿澤看著妳的反應，黑色的瞳孔劇烈顫動。他深深地吸了一口氣，上前一步死死扣住了妳的肩膀。",
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "🌉", imgAze: ASSETS.aze.blush, emojiAze: "🥺",
+next: "ch5_opt14"
+},
+ch5_opt14: {
+name: "阿澤",
+text: `「${playerName}，我不想再當什麼保護妳的隔壁哥哥了。走之前，我只要聽妳一句真心話。妳對我……到底有沒有過男女之間的喜歡？」`,
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "🌉", imgAze: ASSETS.aze.blush, emojiAze: "🥺",
+choices: [
+{ text: "【選項 14】「有！我愛你！我想一輩子跟你在一起！」", score: 20, next: "ch5_seq3" },
+{ text: "【選項 14】「我一直把你當成最重要的親哥哥看待……」", score: 2, next: "ch5_seq3" },
+{ text: "【選項 14】「我……我不知道……但我不希望你離開我。」", score: 8, next: "ch5_seq3" }
+]
+},
+ch5_seq3: {
+name: "旁白",
+text: "天橋下車流川流不息。夕陽即將徹底沒入地平線。阿澤向妳伸出了最後寬大的手掌，等待妳這15次抉擇下來的終極宣判……",
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "⏳", imgAze: ASSETS.aze.smile, emojiAze: "👦🏻",
+next: "ch5_opt15"
+},
+ch5_opt15: {
+name: "阿澤",
+text: "「飛機還有兩個小時起飛。現在，把妳的右手交給我。妳的最後決定是——？」",
+bg: ASSETS.bg.bridge, bgColor: "#ffedd5", emojiBg: "⏳", imgAze: ASSETS.aze.smile, emojiAze: "😊",
+choices: [
+{ text: "【選項 15】（緊緊握住他的手）「帶我一起走，或者你為我留下來！」", score: 25, next: "CALC_FINAL_ENDING" },
+{ text: "【選項 15】（微笑著鬆開手）「祝你在那邊找到屬於你的真正幸福。」", score: 1, next: "CALC_FINAL_ENDING" },
+{ text: "【選項 15】（哭著轉身逃跑，不敢面對離別）「對不起……！」", score: -15, next: "CALC_FINAL_ENDING" }
+]
+}
+};
+}
+
+const endingData = {
+true_love: { title: "🎉 【第一結局：浪漫交往結局】", text: "阿澤眼中的熾熱徹底爆發！他當場取消了外派機票，將妳緊緊揉入懷中瘋狂熱吻。隔天他就正式向妳告白，你們終於打破鄰居防線，成為人人稱羨的甜蜜戀人！未來的每一天，副駕駛座和他的懷抱，都只屬於妳一個人。", bg: "linear-gradient(135deg, #fef9e7, #fadbd8)", imgAze: ASSETS.aze.blush, emojiAze: "👩‍❤️‍💋‍👨❤️" },
+neighbor: { title: "☕ 【第二結局：無話不談的好鄰居結局】", text: "一年後，阿澤哥哥外派結束回國了。你們依然保持著超越友情、卻又未曾戳破的溫馨距離。每逢週末，妳依然會耍賴去他家蹭飯，他依然會一邊碎碎念一邊幫妳提重物。雖然沒有驚心動魄的熱戀，但你們早已是彼此生命中無可取代的靈魂伴侶。", bg: "linear-gradient(135deg, #eaeded, #bdc3c7)", imgAze: ASSETS.aze.smile, emojiAze: "🏡👦🏻👧🏻" },
+move_away: { title: "🍂 【第三結局：遺憾結局：阿澤搬家】", text: "阿澤自嘲地笑了笑，眼底滿失落與釋懷。他鬆開了手，拉著行李箱轉身走入海關。幾個月後，隔壁搬來了完全不認識的陌生家庭，阿澤的聯絡方式也消失在妳的通訊錄深處。妳終於明白，妳那冷淡與好強，讓妳永遠錯過了那個最疼妳的哥哥。", bg: "linear-gradient(135deg, #d5dbdb, #2c3e50)", imgAze: ASSETS.aze.sad, emojiAze: "✈️🚪" },
+crazy_gay: { title: "🔮 【第四結局：瘋狂結局：走火入魔的轉變】", text: "由於妳長期的忽冷忽熱與無情打擊，阿澤對女性的愛情徹底絕望與走火入魔！在極度的精神刺激下，他突然大徹大悟，徹底轉換了性向。幾年後妳在街頭巧遇他，他身穿時尚男裝，挽著另一位高大帥氣的英俊男子，對妳露出自信的微笑：『謝謝妳當年的拒絕，讓我找到了真正的猛男真愛！』", bg: "linear-gradient(135deg, #f3e5f5, #e1bee7)", imgAze: ASSETS.aze.smile, emojiAze: "👬🌈✨" },
+tragedy_death: { title: "😢 【隱藏結局：遺憾離世】", text: "因為妳長期刻薄、無情的言語抗拒與逃跑，阿澤在天橋上心碎失神。失魂落魄的他橫穿馬路時，不幸遭遇了一場嚴重的交通意外，重傷不治遺憾離世……每逢下雨天，妳大哭流涕在墓碑前，成了妳一生無法痊癒的痛。", bg: "linear-gradient(135deg, #111625, #000000)", imgAze: "", emojiAze: "🪦🌹" }
+};
+
+function pressStart() {
+const nameInput = document.getElementById('player-name-input').value.trim();
+playerName = nameInput ? nameInput : "小不點";
+lovePoints = 0;
+document.getElementById('title-cover').style.display = 'none';
+document.getElementById('dialogue-window').style.display = 'flex';
+document.getElementById('choices-box').style.display = 'none';
+document.getElementById('ending-panel').style.display = 'none';
+renderScene("start");
+}
+
+function renderScene(key) {
+currentKey = key;
+const data = getScriptData()[key];
+
+const stage = document.getElementById('stage-canvas');
+if (data.bg) stage.style.backgroundImage = `url('${data.bg}')`;
+else { stage.style.backgroundImage = 'none'; stage.style.backgroundColor = data.bgColor; }
+
+const sprite = document.getElementById('character-sprite');
+const emojiBox = document.getElementById('emoji-placeholder');
+
+if (data.imgAze) {
+sprite.src = data.imgAze; sprite.style.display = "block"; emojiBox.style.display = "none";
+sprite.onerror = function() {
+sprite.style.display = "none"; emojiBox.style.display = "block";
+emojiBox.innerText = data.emojiAze || "👦🏻";
+};
+} else {
+sprite.style.display = "none";
+if (data.emojiAze || data.emojiBg) { emojiBox.style.display = "block"; emojiBox.innerText = data.emojiAze || data.emojiBg; }
+else emojiBox.style.display = "none";
+}
+
+document.getElementById('name-tag').innerText = data.name;
+document.getElementById('text-lines').style.display = 'block';
+document.getElementById('choices-box').style.display = 'none'; // 先隱藏選項
+document.getElementById('click-indicator').style.display = 'none';
+
+runTypingEffect(data.text);
+}
+
+function runTypingEffect(text) {
+clearInterval(typeTimer);
+isTyping = true;
+textToDisplay = text;
+let charIndex = 0;
+const textContainer = document.getElementById('text-lines');
+textContainer.innerText = "";
+
+typeTimer = setInterval(() => {
+if (charIndex < text.length) {
+textContainer.innerText += text.charAt(charIndex);
+charIndex++;
+} else {
+stopTypingEffect();
+}
+}, 15);
+}
+
+function stopTypingEffect() {
+clearInterval(typeTimer);
+document.getElementById('text-lines').innerText = textToDisplay;
+isTyping = false;
+
+const data = getScriptData()[currentKey];
+// 字跑完後，如果有選項就秀在螢幕中央
+if (data && data.choices && data.choices.length > 0) {
+setTimeout(() => {
+popChoices(data.choices);
+}, 100);
+} else {
+document.getElementById('click-indicator').style.display = 'block';
+}
+}
+
+function nextDialogue() {
+if (isTyping) {
+stopTypingEffect();
+return;
+}
+
+const data = getScriptData()[currentKey];
+// 如果目前有選項，必須點擊選項，點擊空白處不推進
+if (data && data.choices && data.choices.length > 0) return;
+
+if (data && data.next === "CALC_FINAL_ENDING") {
+calculateFinalEnding();
+} else if (data && data.next) {
+renderScene(data.next);
+}
+}
+
+function popChoices(choicesArray) {
+const box = document.getElementById('choices-box');
+box.innerHTML = '';
+box.style.display = 'flex'; // 秀出獨立選項框
+
+choicesArray.forEach(choice => {
+const btn = document.createElement('button');
+btn.className = 'opt-button';
+btn.innerText = choice.text;
+btn.onclick = (e) => {
+e.stopPropagation(); // 防止點擊泡泡觸發到對話框點擊
+lovePoints += choice.score;
+box.style.display = 'none'; // 隱藏選項框
+
+if (choice.next === "CALC_FINAL_ENDING") {
+calculateFinalEnding();
+} else {
+renderScene(choice.next);
+}
+};
+box.appendChild(btn);
+});
+}
+
+function calculateFinalEnding() {
+let endKey = "neighbor";
+if (lovePoints >= 150) endKey = "true_love";
+else if (lovePoints >= 80) endKey = "neighbor";
+else if (lovePoints >= 30) endKey = "move_away";
+else if (lovePoints >= -10) endKey = "crazy_gay";
+else endKey = "tragedy_death";
+
+triggerEndingDisplay(endKey);
+}
+
+function triggerEndingDisplay(endKey) {
+const end = endingData[endKey];
+
+// 隱藏底部對話框、隱藏獨立選項框
+document.getElementById('dialogue-window').style.display = 'none';
+document.getElementById('choices-box').style.display = 'none';
+
+const stage = document.getElementById('stage-canvas');
+stage.style.backgroundImage = "none";
+stage.style.background = end.bg;
+
+const sprite = document.getElementById('character-sprite');
+const emojiBox = document.getElementById('emoji-placeholder');
+
+if (end.imgAze) {
+sprite.src = end.imgAze; sprite.style.display = "block"; emojiBox.style.display = "none";
+sprite.onerror = function() { sprite.style.display = "none"; emojiBox.style.display = "block"; emojiBox.innerText = end.emojiAze; };
+} else {
+sprite.style.display = "none"; emojiBox.style.display = "block"; emojiBox.innerText = end.emojiAze;
+}
+
+document.getElementById('ending-title').innerText = end.title;
+document.getElementById('ending-text').innerText = end.text;
+document.getElementById('ending-score').innerText = `🏆 妳的最終好感度得分為：${lovePoints} 分`;
+
+const restartBox = document.getElementById('ending-restart-box');
+restartBox.innerHTML = '';
+
+const restartBtn = document.createElement('button');
+restartBtn.className = 'opt-button';
+restartBtn.style.background = '#f39c12';
+restartBtn.style.color = '#111';
+restartBtn.style.textAlign = 'center';
+restartBtn.style.fontWeight = 'bold';
+restartBtn.innerText = '🔄 重回命運交叉點（重新挑戰）';
+restartBtn.onclick = () => {
+document.getElementById('ending-panel').style.display = 'none';
+document.getElementById('title-cover').style.display = 'flex';
+};
+restartBox.appendChild(restartBtn);
+
+document.getElementById('ending-panel').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
